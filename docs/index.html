@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100d18">
+<title>Pop-up</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#100d18;color:#f7f3ff;font-family:system-ui,sans-serif;display:grid;place-items:center;padding:18px}
+main{width:min(100%,520px);text-align:center}.brand{color:#ffc247;font-weight:900;letter-spacing:2px}h1{font-size:25px}.hint{color:#bbb3c9;line-height:1.8}
+#stage{position:fixed;inset:0;background:#07060bd9;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
+.popup{width:min(100%,420px);background:#211b2c;border:2px solid #ffc247;border-radius:18px;box-shadow:0 0 0 100vmax #0008,0 18px 70px #000c;padding:22px;animation:shake .22s linear 2}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.bar{height:7px;background:#443b50;border-radius:8px;overflow:hidden;margin:14px 0}.bar i{display:block;height:100%;width:0;background:#ffc247;transition:width .15s linear}
+button{border:0;border-radius:12px;padding:14px 18px;font-size:16px;font-weight:800;background:#ffc247;color:#1a1408;width:100%;margin-top:12px}.secondary{background:#494052;color:white}#status{color:#ffc247;margin-top:12px;font-size:14px}
+.toast{position:fixed;top:12px;left:12px;right:12px;background:#3a1831;border:1px solid #ff77bd;border-radius:12px;padding:13px;text-align:center;z-index:8;box-shadow:0 8px 30px #0009;animation:drop .2s ease-out}@keyframes drop{from{transform:translateY(-120%)}to{transform:translateY(0)}}
+</style></head>
+<body><main><div class="brand">POP-UP</div><h1>تجربة Pop-up</h1><p class="hint" id="intro">اضغط بدء لعرض سلسلة النوافذ المنبثقة.</p><button id="start">بدء التجربة</button><button id="stop" class="secondary" hidden>إيقاف</button><p id="status" aria-live="polite"></p></main>
+<div id="stage" role="dialog" aria-modal="true" aria-live="assertive"><section class="popup"><div class="brand">تنبيه POP-UP</div><h2 id="popTitle">رسالة</h2><p id="popMessage"></p><div class="bar"><i id="progress"></i></div><p id="timer"></p><button id="advance">متابعة</button><button id="exit" class="secondary">إيقاف المقلب</button></section></div>
+<script>(()=>{
+const q=new URLSearchParams(location.search);let data=null;
+try{if(q.has('payload'))data=JSON.parse(decodeURIComponent(escape(atob(q.get('payload').replace(/-/g,'+').replace(/_/g,'/')))));}catch(e){}
+if(!data){const msgs=(q.get('messages')||q.get('message')||'مرحباً بك!').split('|');data={name:q.get('name')||'Pop-up',messages:msgs,repeat:q.get('repeat')||msgs[msgs.length-1],count:Number(q.get('count')||msgs.length),pause:Number(q.get('pause')||2),url:q.get('url')||''};}
+const messages=Array.isArray(data.messages)?data.messages.map(String).filter(x=>x.trim()):[];const total=Math.max(1,Math.min(30,Number(data.count)||messages.length||1));const pause=Math.max(0,Math.min(5,Number(data.pause)||0));let target=String(data.url||'');if(target&&!/^https?:\/\//i.test(target))target='https://'+target;try{const u=new URL(target);if(!['http:','https:'].includes(u.protocol))target='';else target=u.href}catch(e){target=''}
+const $=id=>document.getElementById(id);let index=0,timer=null,active=false;
+$('intro').textContent=`سيتم عرض ${total} نافذة متتابعة. يمكن إيقافها في أي وقت.`;
+function toast(text){const el=document.createElement('div');el.className='toast';el.textContent=text;document.body.appendChild(el);setTimeout(()=>el.remove(),1500)}
+function finish(){active=false;clearInterval(timer);$('stage').style.display='none';$('stop').hidden=true;$('start').hidden=false;$('status').textContent='انتهت الرسائل. اضغط فتح الوجهة للمتابعة.';$('start').textContent=target?'فتح الرابط النهائي':'انتهى المقلب';}
+function show(){if(!active)return;if(index>=total){finish();return}const msg=messages[index]||data.repeat||'تنبيه!';$('popTitle').textContent=`نافذة ${index+1} من ${total}`;$('popMessage').textContent=msg;$('stage').style.display='flex';$('advance').disabled=true;let left=pause*10;$('timer').textContent=pause?`انتظر ${pause} ثوانٍ…`:'اضغط متابعة';$('progress').style.width='0%';clearInterval(timer);if(pause===0){$('advance').disabled=false;return;}timer=setInterval(()=>{left--; $('progress').style.width=((pause*10-left)/(pause*10)*100)+'%';$('timer').textContent=`انتظر ${(left/10).toFixed(1)} ثانية`;if(left<=0){clearInterval(timer);$('advance').disabled=false;$('timer').textContent='يمكنك المتابعة الآن';}},100);toast(`تنبيه ${index+1}: ${msg}`)}
+$('start').onclick=()=>{if(!active&&index>=total){if(target)location.href=target;return}active=true;index=0;$('start').hidden=true;$('stop').hidden=false;$('status').textContent='المقلب يعمل — يمكنك إيقافه في أي لحظة';show()};
+$('advance').onclick=()=>{if(!active)return;index++;if(index>=total){finish();$('start').textContent=target?'فتح الرابط النهائي':'بدء من جديد';return}show()};
+function stop(){active=false;clearInterval(timer);$('stage').style.display='none';$('stop').hidden=true;$('start').hidden=false;$('start').textContent='بدء التجربة';$('status').textContent='تم إيقاف المقلب.'}
+$('stop').onclick=stop;$('exit').onclick=stop;
+})();</script></body></html>
